@@ -298,8 +298,44 @@
     height: 44px;
     margin: -6px 0 -6px 6px;
   }
-  /* 窄屏下标签优先让位：时间与词数不截断，标签最多占一行剩余宽度的 42% */
-  .memo-card__header .memo-tag-chip--display { max-width: 42%; }
+  /* 非编辑态：第一行时间戳 + 词数（靠右）+ 右侧操作与勾选，第二行标签独占。
+   * 用 display:contents 把 meta 的子元素提升为 header 的网格项，
+   * 标签因此能独占第二行，不再被挤成单个 "#" 或省略号。
+   * 360px 下第一行较挤：时间戳与词数缩字号、缩内边距、缩小列间距，
+   * 保证"时间戳 + N 词 + 三个按钮"不换行、不省略、不重叠。
+   * 编辑态保持原有布局（标签下拉需要完整宽度），不受影响。 */
+  .memo-card:not(.is-editing) .memo-card__header {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "time . count actions check"
+      "tags tags status status status";
+    align-items: center;
+    gap: 6px 4px;
+  }
+  .memo-card:not(.is-editing) .memo-card__meta { display: contents; }
+  .memo-card:not(.is-editing) .memo-card__time {
+    grid-area: time;
+    font-size: 10px;
+  }
+  .memo-card:not(.is-editing) .memo-card__time--today { padding: 1px 4px; }
+  .memo-card:not(.is-editing) .memo-card__meta > .chip {
+    grid-area: count;
+    justify-self: end;
+    font-size: 10px;
+    padding: 2px 4px;
+  }
+  .memo-card:not(.is-editing) .memo-card__status { grid-area: status; }
+  .memo-card:not(.is-editing) .memo-tag-chip--display {
+    grid-area: tags;
+    justify-self: start;
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  .memo-card:not(.is-editing) .memo-card__actions { grid-area: actions; }
+  .memo-card:not(.is-editing) .memo-card__select-wrap { grid-area: check; }
 
   /* ===== 批量面板：摘要与操作改上下两段，按钮等宽铺满 ===== */
   .memo-batch__panel { padding: 14px; }
