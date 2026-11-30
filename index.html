@@ -373,6 +373,15 @@
                         </span>
                         <span class="material-symbols settings-action-tile__chevron" aria-hidden="true">chevron_right</span>
                       </button>
+
+                      <button type="button" class="settings-action-tile" id="btn-workflow-presets">
+                        <span class="material-symbols" aria-hidden="true">layers</span>
+                        <span class="settings-action-tile__body">
+                          <strong data-i18n="workflow.workflowPresetTile">工作流预设</strong>
+                          <small id="workflow-preset-active-name" data-i18n="workflow.workflowPresetTileSub">切换、复制或管理多套任务方案。</small>
+                        </span>
+                        <span class="material-symbols settings-action-tile__chevron" aria-hidden="true">chevron_right</span>
+                      </button>
                     </section>
 
                     <!-- 每日重置：原属「数据备份与恢复」，按分组重构迁入「任务」组并置于末尾 -->
@@ -1346,6 +1355,34 @@
           <button id="confirm-cancel" type="button" class="btn btn--text modal__footer-secondary" data-close-modal="confirm"><span data-i18n="common.cancel">取消</span></button>
           <button id="confirm-ok" type="button" class="btn btn--filled modal__footer-primary"><span data-i18n="common.confirm">确认</span></button>
         </footer>
+      </div>
+    </div>
+
+    <!-- 工作流预设管理面板 -->
+    <div id="workflow-presets-modal" class="modal modal--workflow-presets" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="workflow-presets-title" hidden>
+      <div class="modal__scrim" data-close-modal="workflow-presets"></div>
+      <div class="modal__dialog">
+        <header class="modal__header">
+          <div class="modal__title-wrap">
+            <div>
+              <h2 id="workflow-presets-title" data-i18n="workflow.workflowPresetPanelTitle">工作流预设</h2>
+              <p id="workflow-presets-subtitle" class="modal__subtitle" data-i18n="workflow.workflowPresetPanelSubtitle">切换预设会整体替换任务与轮换规则；编辑工作流即编辑当前预设。</p>
+            </div>
+          </div>
+          <button type="button" class="modal__close" data-close-modal="workflow-presets" aria-label="关闭" data-i18n-aria="common.close">
+            <span class="material-symbols" aria-hidden="true">close</span>
+          </button>
+        </header>
+        <div class="modal__body modal__body--workflow-presets">
+          <div class="workflow-preset-toolbar">
+            <span id="workflow-preset-count" class="workflow-preset-toolbar__hint"></span>
+            <button id="workflow-preset-new" type="button" class="chip-toggle">
+              <span class="material-symbols" aria-hidden="true">add</span>
+              <span data-i18n="workflow.workflowPresetNewBtn">新建</span>
+            </button>
+          </div>
+          <div id="workflow-preset-list" class="workflow-preset-list" role="radiogroup" aria-label="工作流预设列表" data-i18n-aria="workflow.workflowPresetListAria"></div>
+        </div>
       </div>
     </div>
 

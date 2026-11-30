@@ -18,7 +18,8 @@ export const MODAL_IDS = {
   visualParams: 'visual-params-modal',
   advancedVisualLock: 'advanced-visual-lock-modal',
   snooze: 'snooze-modal',
-  snoozeDetail: 'snooze-detail-modal'
+  snoozeDetail: 'snooze-detail-modal',
+  'workflow-presets': 'workflow-presets-modal'
 }
 
 const FOCUSABLE_SELECTOR = [
@@ -37,6 +38,11 @@ const openModalStack = []
 let modalLastFocused = null
 let modalBodyScrollY = 0
 const pendingResolvers = new Map()
+
+// 与 modal.css 中 .modal 的基准 z-index 保持一致。
+// 所有 modal 的 CSS 层级相同，仅靠 DOM 顺序决定叠放；当「后打开但 DOM 更靠前」时
+// （例如预设管理面板里再弹删除确认框）会被压在下面，因此按打开顺序动态抬升层级。
+const MODAL_BASE_Z_INDEX = 99
 
 function getModalRoot(name) {
   const id = MODAL_IDS[name]
@@ -98,6 +104,8 @@ export function openModal(name) {
     modalLastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
   }
   if (!openModalStack.includes(name)) openModalStack.push(name)
+  // 按栈深度抬升层级：栈底 99，之后每层 +1，保证后打开的弹窗始终在最上层。
+  root.style.zIndex = String(MODAL_BASE_Z_INDEX + openModalStack.indexOf(name))
 
   root.hidden = false
   root.setAttribute('aria-hidden', 'false')
@@ -122,6 +130,8 @@ function finalizeClose(name) {
   if (!root) return
   root.hidden = true
   root.setAttribute('aria-hidden', 'true')
+  // 关闭后清除内联层级，避免下次打开沿用旧深度。
+  root.style.removeProperty('z-index')
   root.removeEventListener('transitionend', onTransitionEnd)
   const idx = openModalStack.indexOf(name)
   if (idx >= 0) openModalStack.splice(idx, 1)

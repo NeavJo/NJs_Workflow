@@ -8,11 +8,13 @@ import {
   ANKI_SETTINGS_STORAGE_KEY,
   ANKI_EXPORT_SETTINGS_STORAGE_KEY,
   SNOOZE_STORAGE_KEY,
+  WORKFLOW_PRESETS_STORAGE_KEY,
   normalizeCompletionHistory,
   normalizeSnoozeRecords,
   normalizeUserSettings,
   normalizeAnkiSettings,
   normalizeAnkiExportSettings,
+  normalizeWorkflowPresetState,
   DEFAULT_ANKI_EXPORT_SETTINGS
 } from '../config/storage-config.js'
 import { ROTATION_RULES_STORAGE_KEY } from '../config/rotation-rules.js'
@@ -49,6 +51,7 @@ const STORAGE_KEYS_FOR_IMPORT = {
   ankiExportSettings: ANKI_EXPORT_SETTINGS_STORAGE_KEY,
   memoTags: MEMO_TAGS_STORAGE_KEY,
   snoozeRecords: SNOOZE_STORAGE_KEY,
+  presets: WORKFLOW_PRESETS_STORAGE_KEY,
   germanArticle: ARTICLE_STORAGE_KEY
 }
 
@@ -59,9 +62,9 @@ const STORAGE_KEYS_FOR_IMPORT = {
 export function validateBackupPayload(raw) {
   if (!raw || typeof raw !== 'object') return '备份文件结构为空或格式不合法。'
   const ver = typeof raw.version === 'string' ? raw.version : ''
-  const supported = ['1.0', '1.1', '1.2', '1.3'].some((v) => ver.startsWith(v))
+  const supported = ['1.0', '1.1', '1.2', '1.3', '1.4'].some((v) => ver.startsWith(v))
   if (!supported) {
-    return `不兼容的备份版本：${ver || '未知'}，需要 1.0 / 1.1 / 1.2 / 1.3 系列。`
+    return `不兼容的备份版本：${ver || '未知'}，需要 1.0 / 1.1 / 1.2 / 1.3 / 1.4 系列。`
   }
   if (!raw.data || typeof raw.data !== 'object') return '备份文件缺少 data 字段。'
   if (!Array.isArray(raw.data.workflows)) return 'data.workflows 应为任务数组。'
@@ -85,6 +88,10 @@ export function validateBackupPayload(raw) {
   if (raw.data.germanArticle !== undefined && raw.data.germanArticle !== null &&
       (typeof raw.data.germanArticle !== 'object' || Array.isArray(raw.data.germanArticle))) {
     return 'data.germanArticle 应为对象或 null。'
+  }
+  if (raw.data.presets !== undefined &&
+      (typeof raw.data.presets !== 'object' || Array.isArray(raw.data.presets) || raw.data.presets === null)) {
+    return 'data.presets 应为对象。'
   }
 
   return null
@@ -156,6 +163,13 @@ export function normalizeBackupPayload(payload, { fallbackLastReset = '' } = {})
   // 避免远端或本地临时没有文章时，用 null 覆盖掉已有的跨设备阅读数据。
   const importedGermanArticle = payload.data.germanArticle ?? safeStorageGet(ARTICLE_STORAGE_KEY, null)
 
+  // presets：1.4 版本新增。旧版备份缺失时返回空集合，调用方（backup/events）
+  // 会在应用阶段用 applyPresetState 空集合引导 workflow-preset-store 自行引导；
+  // 归一化函数会把空集合修正为「至少一个预设」，避免全空。
+  const importedPresets = payload.data.presets !== undefined
+    ? normalizeWorkflowPresetState(payload.data.presets)
+    : normalizeWorkflowPresetState(safeStorageGet(WORKFLOW_PRESETS_STORAGE_KEY, null))
+
   return {
       workflows: importedWorkflows,
       rotationRules: importedRotationRuleList,
@@ -167,6 +181,7 @@ export function normalizeBackupPayload(payload, { fallbackLastReset = '' } = {})
       ankiSettings: importedAnkiSettings,
       ankiExportSettings: importedAnkiExportSettings,
       memoTags: importedMemoTags,
+      presets: importedPresets,
       germanArticle: importedGermanArticle
     }
 }
@@ -220,6 +235,7 @@ export function persistBackupToStorage(payload, { fallbackLastReset = '' } = {})
     const rollbackAll = () => restoreImportStorageSnapshot(prevSnapshots)
 
     const writes = [
+      ['presets', () => safeStorageSet(STORAGE_KEYS_FOR_IMPORT.presets, normalized.presets)],
       ['workflows', () => safeStorageSet(STORAGE_KEYS_FOR_IMPORT.workflows, normalized.workflows)],
       ['rotationRules', () => safeStorageSet(STORAGE_KEYS_FOR_IMPORT.rotationRules, normalized.rotationRules)],
       ['memos', () => safeStorageSet(STORAGE_KEYS_FOR_IMPORT.memos, normalized.memos)],

@@ -11,7 +11,9 @@
 
 .toast {
   position: fixed;
-  z-index: 100;
+  /* 必须高于全部 modal：modal 会按嵌套深度从 99 递增（见 settings/modal.js），
+     toast 若仍为 100 会被第二层弹窗盖住。 */
+  z-index: 200;
   display: flex;
   flex-direction: column;
   gap: 10px;

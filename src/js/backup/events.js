@@ -8,6 +8,11 @@ import {
   getWorkflows
 } from '../workflow/workflow-store.js'
 import { setRotationRules, persistRotationRules } from '../workflow/rotation-store.js'
+import {
+  applyPresetState as applyWorkflowPresets,
+  persistPresets as persistWorkflowPresets,
+  getActivePreset as getWorkflowPreset
+} from '../workflow/preset-store.js'
 import { replaceMemos, persistMemos, getMemos } from '../memo/memo-store.js'
 import {
   setCompletionHistory,
@@ -239,6 +244,9 @@ async function handleImportFile(file) {
   }
 
   // 把数据同步到各 in-memory store 并刷新 UI
+  // 预设集合先应用（不 emit），之后 setWorkflows / setRotationRules 才会把激活预设的内容同步到 live Store，
+  // 让预设 store 的写透订阅拿到正确的状态。
+  applyWorkflowPresets(imported.presets, { emitChange: false, source: 'external:backup-restore' })
   setWorkflows(imported.workflows)
   setRotationRules(imported.rotationRules)
   replaceMemos(imported.memos)
@@ -257,6 +265,7 @@ async function handleImportFile(file) {
   // （失败也不会损坏磁盘），但任一 persist* 失败都意味着投影未落盘，
   // 必须如实告知用户，不能静默完成。
   const secondRound = [
+    ['presets', () => persistWorkflowPresets()],
     ['workflows', () => persistWorkflows()],
     ['rotationRules', () => persistRotationRules()],
     ['memos', () => persistMemos()],

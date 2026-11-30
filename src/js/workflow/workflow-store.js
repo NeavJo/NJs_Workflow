@@ -47,12 +47,24 @@ export function serializeWorkflowArray(list) {
   }))
 }
 
+export function normalizeWorkflowList(list) {
+  const normalized = (Array.isArray(list) ? list : []).map(normalizeTask).filter(Boolean)
+  if (normalized.length > 0) migrateKnownTasks(normalized)
+  return normalized
+}
+
 export function loadWorkflows() {
   const raw = safeStorageGet(WORKFLOWS_STORAGE_KEY, null)
-  if (Array.isArray(raw) && raw.length > 0) {
-    const normalized = raw.map(normalizeTask).filter(Boolean)
+  if (Array.isArray(raw)) {
+    // 显式空数组是合法状态：工作流预设可能初始为空。
+    // 只有「存储键不存在 / 数据全非法」才回落到默认任务，避免空预设刷新后被默认任务覆盖。
+    if (raw.length === 0) {
+      DBG('init:workflows:from-storage-empty')
+      workflows = []
+      return workflows
+    }
+    const normalized = normalizeWorkflowList(raw)
     if (normalized.length > 0) {
-      migrateKnownTasks(normalized)
       DBG('init:workflows:from-storage', { count: normalized.length })
       workflows = normalized
       return workflows

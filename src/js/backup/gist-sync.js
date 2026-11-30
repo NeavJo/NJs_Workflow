@@ -40,6 +40,11 @@ import {
 } from '../workflow/workflow-store.js'
 import { setRotationRules, persistRotationRules, getRotationRules } from '../workflow/rotation-store.js'
 import { replaceMemos, persistMemos, setMemoTags, persistMemoTags, getMemos, getMemoTags } from '../memo/memo-store.js'
+import {
+  applyPresetState as applyWorkflowPresets,
+  persistPresets as persistWorkflowPresets,
+  getPresetState as getWorkflowPresetState
+} from '../workflow/preset-store.js'
 import { parseMemoContentToMap } from '../memo/memo-parser.js'
 import { getCompletedIds } from '../workflow/completion-store.js'
 import { setUserSettings, persistUserSettings, getUserSettings } from '../core/settings-store.js'
@@ -89,6 +94,7 @@ function snapshotMemoryStores() {
   return {
     workflows: JSON.parse(JSON.stringify(getWorkflows() || [])),
     rotationRules: JSON.parse(JSON.stringify(getRotationRules() || [])),
+    presets: JSON.parse(JSON.stringify(getWorkflowPresetState() || { version: 1, activePresetId: '', presets: [] })),
     memos: JSON.parse(JSON.stringify(getMemos() || [])),
     completionHistory: JSON.parse(JSON.stringify(getCompletionHistory() || {})),
     snoozeRecords: JSON.parse(JSON.stringify({ version: 1, records: getSnoozeRecords() })),
@@ -107,6 +113,7 @@ function restoreMemoryStores(snapshot) {
   const steps = [
     ['workflows', () => setWorkflows(snapshot.workflows)],
     ['rotationRules', () => setRotationRules(snapshot.rotationRules)],
+    ['presets', () => applyWorkflowPresets(snapshot.presets, { emitChange: false, source: 'external:gist-pull-rollback' })],
     ['memos', () => replaceMemos(snapshot.memos)],
     ['completionHistory', () => setCompletionHistory(snapshot.completionHistory)],
     ['snoozeRecords', () => setSnoozeRecords(snapshot.snoozeRecords, { emit: false, source: 'external:gist-pull-rollback' })],
@@ -134,11 +141,14 @@ function restoreMemoryStores(snapshot) {
  *
  * 返回 { ok:true } 或 { ok:false, reason }。调用方据此决定是否标记同步成功 / 提示失败。
  */
-function applyImportedState({ workflows, rotationRules, memos, completionHistory, snoozeRecords, lastResetDate, userSettings, ankiSettings, ankiExportSettings, memoTags, germanArticle }) {
+function applyImportedState({ workflows, rotationRules, presets, memos, completionHistory, snoozeRecords, lastResetDate, userSettings, ankiSettings, ankiExportSettings, memoTags, germanArticle }) {
   suspendAutoUpload()
   const prevStorage = captureImportStorageSnapshot()
   const prevMemory = snapshotMemoryStores()
   try {
+    // 预设集合先应用（不 emit），让后面的 setWorkflows / setRotationRules 拿到与激活预设一致的状态，
+    // 避免预设 store 写透订阅把旧工作流内容写回激活预设快照。
+    if (presets) applyWorkflowPresets(presets, { emitChange: false, source: 'external:gist-pull' })
     setWorkflows(workflows)
     setRotationRules(rotationRules)
     replaceMemos(memos)
@@ -172,6 +182,7 @@ function applyImportedState({ workflows, rotationRules, memos, completionHistory
     // 持久化结果必须逐项校验：任一写入失败都意味着磁盘与内存不一致，
     // 必须整体回滚，否则刷新页面后会出现"部分新、部分旧"的损坏数据。
     const writes = [
+      ['presets', () => (presets ? persistWorkflowPresets() : true)],
       ['workflows', () => persistWorkflows()],
       ['rotationRules', () => persistRotationRules()],
       ['memos', () => persistMemos()],
@@ -205,6 +216,7 @@ function applyImportedState({ workflows, rotationRules, memos, completionHistory
   DBG('gist-pull:applied', {
     workflows: workflows.length,
     rotationRules: rotationRules.length,
+    presets: Array.isArray(presets?.presets) ? presets.presets.length : 0,
     memos: memos.length,
     historyDays: Object.keys(completionHistory).length,
     snoozeDays: Object.keys(getSnoozeRecords()).length,
@@ -429,6 +441,9 @@ function mergeRemoteIntoLocal(remoteData) {
   const merged = {
     workflows: mergeByIdPreferRemote(getWorkflows(), remoteData.workflows),
     rotationRules: mergeByIdPreferRemote(getRotationRules(), remoteData.rotationRules),
+    // 预设集合整体合并：远端信封存在时直接覆盖本地（与 workflows 域同口径），
+    // 远端缺失 presets 字段时传 undefined 让 applyImportedState 跳过，保留本地预设。
+    presets: remoteData.presets || undefined,
     memos: mergeMemos(getMemos(), remoteData.memos),
     completionHistory: mergeCompletionHistory(
       localHistoryWithToday(),
@@ -816,6 +831,7 @@ async function pullFromGistInternal({ silent = false } = {}) {
   const applied = applyImportedState({
     workflows: parsed.data.workflows,
     rotationRules: parsed.data.rotationRules,
+    presets: parsed.data.presets,
     memos: parsed.data.memos,
     completionHistory: normalizeCompletionHistory(parsed.data.completionHistory),
     snoozeRecords: normalizeSnoozeRecords(parsed.data.snoozeRecords),

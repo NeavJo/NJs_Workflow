@@ -3,6 +3,7 @@ import { formatTimestamp } from '../core/date.js'
 import { I18N, t } from '../locales.js'
 import { getWorkflows, serializeWorkflowArray } from '../workflow/workflow-store.js'
 import { getRotationRules } from '../workflow/rotation-store.js'
+import { getPresetState } from '../workflow/preset-store.js'
 import { getMemos } from '../memo/memo-store.js'
 import { getCompletionHistory, getLastResetDate } from '../workflow/history-store.js'
 import { getCompletedIds } from '../workflow/completion-store.js'
@@ -26,7 +27,7 @@ import { getEffectivePassphrase } from '../anki/anki-passphrase.js'
  *  - triggerDownload / readFileAsText / formatTimestampForFilename：IO 工具
  */
 
-export const BACKUP_VERSION = '1.3'
+export const BACKUP_VERSION = '1.4'
 
 /**
  * 把 Date 转成 YYYYMMDD，用于生成下载文件名。
@@ -189,9 +190,11 @@ export async function buildExportPayload() {
   } catch (e) {
     DBG('export:germanArticle:error', String(e))
   }
+  const presetStateSnapshot = JSON.parse(JSON.stringify(getPresetState()))
   DBG('export:snapshot', {
     workflowsLength: workflowsSnapshot.length,
     rotationRulesLength: rotationSnapshot.length,
+    presets: presetStateSnapshot.presets ? presetStateSnapshot.presets.length : 0,
     memosLength: memosSnapshot.length,
     historyDays: Object.keys(completionHistorySnapshot).length,
     hasLastResetDate: Boolean(lastReset),
@@ -204,6 +207,7 @@ export async function buildExportPayload() {
   const data = {
     workflows: workflowsSnapshot,
     rotationRules: rotationSnapshot,
+    presets: presetStateSnapshot,
     memos: memosSnapshot,
     completionHistory: completionHistorySnapshot,
     snoozeRecords: snoozeRecordsSnapshot,

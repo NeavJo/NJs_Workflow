@@ -16,7 +16,7 @@
   position: fixed;
   right: calc(24px + env(safe-area-inset-right));
   bottom: calc(24px + env(safe-area-inset-bottom));
-  z-index: 80; /* 高于页面内容与导航，低于 modal(99) / toast(100) */
+  z-index: 80; /* 高于页面内容与导航，低于 modal(99 起，按嵌套递增) / toast(200) */
   display: block;
   width: 56px;
   height: 56px;

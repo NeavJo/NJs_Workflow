@@ -16,6 +16,7 @@ import { I18N, t, applyI18nToDom } from './locales.js'
 
 import { loadRotationRules, getRotationRules, onRotationRulesChange } from './workflow/rotation-store.js'
 import { loadWorkflows, getWorkflows } from './workflow/workflow-store.js'
+import { loadPresets } from './workflow/preset-store.js'
 import { loadCompleted } from './workflow/completion-store.js'
 import {
   loadCompletionHistory,
@@ -61,6 +62,7 @@ import {
   bindGlobalEscapeHandler,
   enterSettingsView
 } from './settings/index.js'
+import { bindWorkflowPresetEvents, renderActivePresetLabel } from './settings/workflow-presets.js'
 import { bindGlobalModalEvents } from './settings/modal.js'
 import { bindAdvancedVisualControls } from './settings/advanced-visual.js'
 
@@ -107,6 +109,7 @@ import { bindGermanArticleEvents, initGermanArticle } from './german/german-arti
 try {
   loadRotationRules()
   loadWorkflows()
+  loadPresets()   // 预设 Store：必须在 loadWorkflows 之后、loadCompleted 之前
   loadCompleted()
   loadCompletionHistory()
   loadLastResetDate()
@@ -156,6 +159,7 @@ setMemoCountCheckDependencies({
 try {
   applyI18nToDom()
   renderWorkflow()
+  renderActivePresetLabel()
   renderTagSelector()
   renderMemoTagPickerTrigger()
   renderMemoFilterTabs()
@@ -207,6 +211,7 @@ const EVENT_BINDS = [
   { name: 'advanced-visual', fn: bindAdvancedVisualControls },
   { name: 'memo', fn: bindMemoEvents },
   { name: 'settings', fn: bindSettingsEvents },
+  { name: 'workflow-presets', fn: bindWorkflowPresetEvents },
   { name: 'editor', fn: bindEditorEvents },
   { name: 'task-form', fn: bindTaskFormEvents },
   { name: 'escape', fn: bindGlobalEscapeHandler },

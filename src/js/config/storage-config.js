@@ -1,4 +1,13 @@
+import { normalizeTask } from './workflow-config.js'
+import { normalizeRotationRuleList } from './rotation-rules.js'
+
 export const WORKFLOWS_STORAGE_KEY = 'njs-workflow-config'
+
+// 工作流预设（多套任务方案）的独立存储域。
+// 注意：「预设」一词在轮换规则中已使用，代码里统一用 workflowPreset 前缀区分。
+export const WORKFLOW_PRESETS_STORAGE_KEY = 'njs-workflow-presets'
+
+export const WORKFLOW_PRESET_NAME_MAX = 32
 
 export const COMPLETION_HISTORY_STORAGE_KEY = 'njs-workflow-completion-history'
 
@@ -389,4 +398,79 @@ export function normalizeUserSettings(raw, options = {}) {
     }
   }
   return base
+}
+
+/* ========================================================================
+ * 工作流预设（Workflow Preset）
+ *  一套预设 = 命名快照，自包含「任务数组 + 轮换规则」。
+ *  真源仍是 workflow-store / rotation-store，预设只负责保存与切换。
+ * ====================================================================== */
+
+export function generateWorkflowPresetId() {
+  const random =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  return `wp-${random}`
+}
+
+/**
+ * 归一化预设名：trim + 截断。返回空串表示无效（调用方保留旧名）。
+ */
+export function normalizeWorkflowPresetName(value) {
+  const text = typeof value === 'string' ? value.trim() : ''
+  return text.slice(0, WORKFLOW_PRESET_NAME_MAX)
+}
+
+/**
+ * 归一化单个预设。
+ *  - workflows 允许为空数组（空预设是合法状态），只过滤非法任务，不回填默认任务。
+ *  - rotationRules 深拷贝后再归一化，避免与 rotation-store 内存共享引用。
+ */
+export function normalizeWorkflowPreset(raw, index = 0) {
+  const safe = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  const workflows = Array.isArray(safe.workflows)
+    ? safe.workflows.map(normalizeTask).filter(Boolean)
+    : []
+  const rotationRules = normalizeRotationRuleList(
+    JSON.parse(JSON.stringify(Array.isArray(safe.rotationRules) ? safe.rotationRules : []))
+  )
+  const createdAt = Number.isFinite(safe.createdAt) && safe.createdAt > 0 ? Math.trunc(safe.createdAt) : Date.now()
+  const updatedAt = Number.isFinite(safe.updatedAt) && safe.updatedAt > 0 ? Math.trunc(safe.updatedAt) : createdAt
+  return {
+    id: typeof safe.id === 'string' && safe.id.trim() ? safe.id.trim() : generateWorkflowPresetId(),
+    name: normalizeWorkflowPresetName(safe.name) || `预设 ${index + 1}`,
+    createdAt,
+    updatedAt,
+    workflows,
+    rotationRules
+  }
+}
+
+/**
+ * 归一化预设信封：保证「至少一个预设」+「activePresetId 命中」两个不变量。
+ * 全空/损坏时返回空集合，由调用方用当前 Store 数据引导生成。
+ */
+export function normalizeWorkflowPresetState(raw) {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  const rawList = Array.isArray(source.presets) ? source.presets : []
+  const presets = rawList
+    .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+    .map((item, index) => normalizeWorkflowPreset(item, index))
+  if (presets.length === 0) return { version: 1, activePresetId: '', presets: [] }
+  const idSet = new Set(presets.map((preset) => preset.id))
+  let activePresetId = typeof source.activePresetId === 'string' ? source.activePresetId.trim() : ''
+  if (!idSet.has(activePresetId)) activePresetId = presets[0].id
+  return { version: 1, activePresetId, presets }
+}
+
+export function createWorkflowPreset(partial = {}, index = 0) {
+  const now = Date.now()
+  return normalizeWorkflowPreset({
+    ...partial,
+    id: partial?.id || generateWorkflowPresetId(),
+    createdAt: partial?.createdAt || now,
+    updatedAt: partial?.updatedAt || now,
+    name: partial?.name || `预设 ${index + 1}`
+  }, index)
 }

@@ -14,6 +14,11 @@ import { renderGistSettingsInputs } from '../backup/gist-sync.js'
 import { renderDailyResetStatus } from '../backup/daily-reset.js'
 import { renderGermanFontSizeSettings, renderTtsKeyInput } from '../german/german-settings.js'
 import { renderAnkiExportSettings } from '../anki/index.js'
+import {
+  bindWorkflowPresetEvents,
+  openWorkflowPresetPanel,
+  renderActivePresetLabel as renderWorkflowPresetTile
+} from './workflow-presets.js'
 /**
  * 设置域事件绑定集合 + 顶级页面进入钩子。
  *  - bindNavigationEvents()：顶部主导航（flow / memo / settings）
@@ -54,6 +59,7 @@ export function enterSettingsView(options = {}) {
   renderGistSettingsInputs()
   renderDailyResetStatus()
   renderEditorList()
+  renderWorkflowPresetTile()
 }
 
 registerViewHook('settings', () => enterSettingsView({ resetSubpage: true }))
@@ -95,6 +101,11 @@ function handleSettingsWorkflowButtons(event) {
   const editBtn = event.target.closest('#btn-workflow-edit')
   if (editBtn) {
     openEditorDialog()
+    return
+  }
+  const presetsBtn = event.target.closest('#btn-workflow-presets')
+  if (presetsBtn) {
+    openWorkflowPresetPanel()
   }
 }
 
@@ -140,6 +151,7 @@ export function bindSettingsEvents() {
       // 分发键与 index.html 设置主菜单/组内跳转按钮的 data-settings-page 一致（方案 C 5 分组）。
       if (item.dataset.settingsPage === 'tasks') {
         renderDailyResetStatus()
+        renderWorkflowPresetTile()
       } else if (item.dataset.settingsPage === 'data') {
         renderGistSettingsInputs()
       } else if (item.dataset.settingsPage === 'german') {
@@ -208,6 +220,11 @@ export function bindGlobalEscapeHandler() {
     // 避免穿透到下面的 switchSettingsView('main') 把确认静默关掉。
     if (isModalOpen('confirm')) {
       closeModal('confirm')
+      return
+    }
+    // 工作流预设面板：排在 confirm 之后、其他业务 modal 之前。
+    if (isModalOpen('workflow-presets')) {
+      closeModal('workflow-presets')
       return
     }
     // 密码弹窗独立处理，避免 Esc 穿透到设置子页面切换。
